@@ -1,0 +1,423 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Settings {
+  id           String   @id @default(uuid())
+  passwordHash String
+  agentName    String   @default("Agent")
+  agentEmail   String   @default("amitulhe@gmail.com")
+  updatedAt    DateTime @updatedAt
+}
+
+model Lead {
+  id                String    @id @default(uuid())
+  name              String
+  email             String?   // Optional email field
+  phone             String
+  whatsappNumber    String?
+  dateOfBirth       DateTime?
+  age               Int?      // Calculated from DOB
+  insuranceInterest String
+  status            String    @default("New")
+  priority          String    @default("Warm")
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // Email relationships
+  emailLogs         EmailLog[]
+  whatsappLogs      WhatsAppLog[]
+
+  @@index([email])
+  @@index([dateOfBirth])
+  @@index([age])
+}
+
+model Client {
+  id              String            @id @default(uuid())
+  
+  // Mandatory fields (always required)
+  firstName       String            // Mandatory
+  lastName        String            // Mandatory  
+  dateOfBirth     DateTime          // Mandatory (DOB)
+  phoneNumber     String            // Mandatory
+  whatsappNumber  String            // Mandatory
+  
+  // Optional personal fields
+  middleName      String?
+  email           String?
+  state           String?
+  city            String?
+  address         String?
+  birthPlace      String?
+  age             Int?              // Calculated from DOB
+  gender          Gender?
+  height          Float?            // In feet
+  weight          Float?            // In kg
+  education       String?
+  maritalStatus   MaritalStatus?
+  businessJob     String?
+  nameOfBusiness  String?
+  typeOfDuty      String?
+  annualIncome    Float?
+  panNumber       String?
+  gstNumber       String?
+  additionalInfo  String?           // Additional notes/information
+  
+  // Optional corporate fields
+  companyName     String?
+  
+  // Optional family/employee fields  
+  relationship    Relationship?
+  
+  // System fields
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  
+  // Documents and images
+  documents       Document[]
+  profileImage    String?           // Cloudinary URL
+  
+  // Audit trail
+  auditLogs       AuditLog[]
+  
+  // Policy relationships
+  policies        Policy[]
+  policyInstances PolicyInstance[]
+  
+  // Email relationships
+  emailLogs       EmailLog[]
+  whatsappLogs    WhatsAppLog[]
+  
+  @@index([email])
+  @@index([phoneNumber])
+  @@index([companyName])
+  @@index([firstName, lastName])
+  @@index([dateOfBirth])
+  @@index([panNumber])
+  @@index([gstNumber])
+  @@index([createdAt])
+}
+
+
+
+model Document {
+  id            String       @id @default(uuid())
+  clientId      String
+  documentType  DocumentType
+  fileName      String
+  originalName  String
+  cloudinaryUrl String
+  cloudinaryId  String
+  fileSize      Int
+  mimeType      String
+  uploadedAt    DateTime     @default(now())
+  client        Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([documentType])
+  @@index([uploadedAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  clientId  String
+  action    String
+  fieldName String?
+  oldValue  String?
+  newValue  String?
+  changedAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([changedAt])
+  @@index([action])
+}
+
+model PolicyTemplate {
+  id           String           @id @default(uuid())
+  policyNumber String           @unique
+  policyType   String
+  provider     String
+  description  String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  instances    PolicyInstance[]
+
+  @@index([policyType])
+  @@index([provider])
+  @@index([createdAt])
+  @@index([policyType, provider])
+  @@index([provider, createdAt])
+}
+
+model PolicyInstance {
+  id               String         @id @default(uuid())
+  policyTemplateId String
+  clientId         String
+  premiumAmount    Float
+  status           String         @default("Active")
+  startDate        DateTime
+  expiryDate       DateTime
+  commissionAmount Float
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  client           Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  policyTemplate   PolicyTemplate @relation(fields: [policyTemplateId], references: [id], onDelete: Cascade)
+  
+  // Email relationships
+  emailLogs        EmailLog[]
+  whatsappLogs     WhatsAppLog[]
+
+  @@unique([policyTemplateId, clientId])
+  @@index([policyTemplateId])
+  @@index([clientId])
+  @@index([status])
+  @@index([startDate])
+  @@index([expiryDate])
+  @@index([createdAt])
+  @@index([policyTemplateId, status])
+  @@index([clientId, status])
+  @@index([status, expiryDate])
+  @@index([expiryDate, status])
+}
+
+model Policy {
+  id               String   @id @default(uuid())
+  policyNumber     String   @unique
+  policyType       String
+  provider         String
+  premiumAmount    Float
+  status           String   @default("Active")
+  startDate        DateTime
+  expiryDate       DateTime
+  commissionAmount Float
+  clientId         String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  action      String
+  description String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+
+
+model EmailTemplate {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  subject     String
+  htmlContent String
+  textContent String?
+  type        EmailType
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  emailLogs   EmailLog[]
+
+  @@index([type])
+  @@index([isActive])
+}
+
+model EmailLog {
+  id               String        @id @default(uuid())
+  emailTemplateId  String
+  recipientEmail   String
+  recipientName    String
+  subject          String
+  emailType        EmailType
+  status           EmailStatus   @default(PENDING)
+  sentAt           DateTime?
+  errorMessage     String?
+  clientId         String?
+  leadId           String?
+  policyInstanceId String?
+  createdAt        DateTime      @default(now())
+  
+  emailTemplate    EmailTemplate @relation(fields: [emailTemplateId], references: [id])
+  client           Client?       @relation(fields: [clientId], references: [id])
+  lead             Lead?         @relation(fields: [leadId], references: [id])
+  policyInstance   PolicyInstance? @relation(fields: [policyInstanceId], references: [id])
+
+  @@index([emailType])
+  @@index([status])
+  @@index([sentAt])
+  @@index([createdAt])
+  @@index([clientId])
+  @@index([leadId])
+  @@index([recipientEmail])
+}
+
+model EmailAutomation {
+  id                String              @id @default(uuid())
+  name              String
+  emailType         EmailType
+  isActive          Boolean             @default(true)
+  triggerCondition  AutomationTrigger
+  daysBefore        Int?                // For policy renewal reminders
+  lastRunAt         DateTime?
+  nextRunAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([emailType, triggerCondition])
+  @@index([emailType])
+  @@index([isActive])
+  @@index([nextRunAt])
+}
+
+model WhatsAppTemplate {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  templateName String     // MSG91 template name
+  namespace   String      // MSG91 namespace
+  language    String      @default("en")
+  messageType MessageType
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  whatsappLogs WhatsAppLog[]
+
+  @@index([messageType])
+  @@index([isActive])
+}
+
+model WhatsAppLog {
+  id                  String           @id @default(uuid())
+  whatsappTemplateId  String
+  recipientPhone      String
+  recipientName       String
+  messageType         MessageType
+  status              MessageStatus    @default(PENDING)
+  sentAt              DateTime?
+  errorMessage        String?
+  clientId            String?
+  leadId              String?
+  policyInstanceId    String?
+  msg91MessageId      String?          // MSG91 message ID for tracking
+  createdAt           DateTime         @default(now())
+  
+  whatsappTemplate    WhatsAppTemplate @relation(fields: [whatsappTemplateId], references: [id])
+  client              Client?          @relation(fields: [clientId], references: [id])
+  lead                Lead?            @relation(fields: [leadId], references: [id])
+  policyInstance      PolicyInstance?  @relation(fields: [policyInstanceId], references: [id])
+
+  @@index([messageType])
+  @@index([status])
+  @@index([sentAt])
+  @@index([createdAt])
+  @@index([clientId])
+  @@index([leadId])
+  @@index([recipientPhone])
+}
+
+model MessageAutomation {
+  id                String              @id @default(uuid())
+  name              String
+  messageType       MessageType
+  channel           MessageChannel
+  isActive          Boolean             @default(true)
+  triggerCondition  AutomationTrigger
+  daysBefore        Int?                // For policy renewal reminders
+  lastRunAt         DateTime?
+  nextRunAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([messageType, channel, triggerCondition])
+  @@index([messageType])
+  @@index([channel])
+  @@index([isActive])
+  @@index([nextRunAt])
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOWED
+}
+
+enum Relationship {
+  SPOUSE
+  CHILD
+  PARENT
+  SIBLING
+  EMPLOYEE
+  DEPENDENT
+  OTHER
+}
+
+enum DocumentType {
+  IDENTITY_PROOF
+  ADDRESS_PROOF
+  INCOME_PROOF
+  MEDICAL_REPORT
+  POLICY_DOCUMENT
+  OTHER
+}
+
+enum EmailType {
+  BIRTHDAY_WISH
+  POLICY_RENEWAL
+  WELCOME
+  FOLLOW_UP
+  CUSTOM
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+  DELIVERED
+  OPENED
+  CLICKED
+}
+
+enum AutomationTrigger {
+  BIRTHDAY
+  POLICY_EXPIRY
+  MANUAL
+  SCHEDULED
+}
+
+enum MessageType {
+  BIRTHDAY_WISH
+  POLICY_RENEWAL
+  WELCOME
+  FOLLOW_UP
+  CUSTOM
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  FAILED
+  DELIVERED
+  READ
+}
+
+enum MessageChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+}
